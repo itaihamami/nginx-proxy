@@ -2,7 +2,7 @@
 services:
   nginx-proxy:
     entrypoint: ["/bin/sh", "/usr/local/bin/cloudflare-entrypoint.sh"]
-    command: ["forego", "start", "-r"]
+    command: ["forego", "start", "-r", "-f", "/app/Procfile"]
     environment:
       TRUST_DOWNSTREAM_PROXY: "false"
     volumes:
