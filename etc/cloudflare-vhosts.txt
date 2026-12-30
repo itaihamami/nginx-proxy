@@ -1,0 +1,2 @@
+# One exact, lowercase Cloudflare-proxied hostname per line.
+holopop.itai.ai

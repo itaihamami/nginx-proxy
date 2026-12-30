@@ -31,9 +31,40 @@ docker compose up -d
 
 ---
 
-## Optional: Cloudflare visitor IPs
+## Optional: Cloudflare visitor IPs per hostname
 
-For Cloudflare-proxied domains, enable visitor IP restoration by adding this to
+List the Cloudflare-proxied hostnames for this deployment in the tracked
+[`etc/cloudflare-vhosts.txt`](etc/cloudflare-vhosts.txt), one hostname per line.
+For production, add the production hostname to that list before cutover.
+Keep the base Compose configuration and start the proxy and the listed sites.
+Then run from this repository:
+
+```sh
+sh deploy-cloudflare-vhosts.sh
+```
+
+The command downloads and validates both current Cloudflare address ranges,
+generates the hostname-specific files in the Compose vhost volume, and reloads
+Nginx after validating the generated config. It checks that the only generated
+config changes are includes for the managed hostnames. A failed refresh leaves
+existing rules in place. The normal proxy startup has no dependency on this
+download.
+
+Run the same command to refresh the ranges. To remove an opt-in, remove its
+hostname from the tracked list and run the command again. The command manages
+only files it created and can adopt the original Holopop staging prototype if
+it still contains only the Cloudflare rules. It refuses to overwrite an
+unmanaged vhost file. You can pass another tracked hostname list as the command's
+only argument when deployments use different sets of hostnames.
+
+After deployment, verify the visitor IP through the public HTTPS path before
+switching production traffic. Per-host restoration changes Nginx's resolved
+client address for that host. It does not configure Cloudflare traffic rules or
+restrict direct access to the origin.
+
+### Optional global override
+
+The existing global mode enables visitor IP restoration by adding this to
 `.env` (Linux):
 
 ```env
@@ -51,6 +82,7 @@ docker compose exec nginx-proxy nginx -t
 Compose reads this setting on subsequent commands, including updates and restarts.
 Without it, the base setup has no Cloudflare dependency. Remove the setting and
 run `docker compose up -d` to disable the integration.
+Use either global mode or the per-host deployment command.
 
 The startup script `etc/cloudflare-entrypoint.sh` fetches Cloudflare's IPv4/IPv6
 lists over verified HTTPS, validates them with Nginx, and atomically saves

@@ -13,6 +13,15 @@ IPV6_URL='https://www.cloudflare.com/ips-v6'
 IPV4_PATTERN='[0-9]+(\.[0-9]+){3}/([1-9]|[12][0-9]|3[0-2])'
 IPV6_PATTERN='[0-9A-Fa-f]*:[0-9A-Fa-f:]*/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])'
 DATA_DIR='/var/lib/cloudflare'
+refresh_only=no
+if [ "${1:-}" = '--refresh-only' ]; then
+    if [ "$#" -ne 2 ] || [ -z "$2" ]; then
+        printf '%s\n' 'Usage: cloudflare-entrypoint.sh --refresh-only DIRECTORY' >&2
+        exit 2
+    fi
+    DATA_DIR=$2
+    refresh_only=yes
+fi
 TRUST_FILE="$DATA_DIR/trusted-proxies.conf"
 # A failed refresh may use a validated cache for up to seven days.
 MAX_CACHE_AGE=604800
@@ -143,7 +152,11 @@ use_cache() {
 
 if ! refresh; then
     if ! use_cache; then
-        log 'No recent, valid Cloudflare trust list is available; refusing startup.'
+        if [ "$refresh_only" = yes ]; then
+            log 'No recent, valid Cloudflare trust list is available; vhosts were left as they were.'
+        else
+            log 'No recent, valid Cloudflare trust list is available; refusing startup.'
+        fi
         exit 1
     fi
 fi
@@ -151,4 +164,7 @@ fi
 cleanup
 work_dir=''
 trap - EXIT HUP INT TERM
+if [ "$refresh_only" = yes ]; then
+    exit 0
+fi
 exec /app/docker-entrypoint.sh "$@"
